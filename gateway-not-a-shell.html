@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to verify a gateway is not a shell: five checks from the outside</title>
+<meta name="description" content="Anyone can put an OpenAI-compatible endpoint in front of a queue and answer requests. The hard part is proving that a specific request actually reached the mo">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+ul,ol{margin:12px 0 12px 22px}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>How to verify a gateway is not a shell: five checks from the outside</h1>
+<p class="meta">Published 2026-12-01 · LONG AI Engineering Notes</p>
+
+<p>Anyone can put an OpenAI-compatible endpoint in front of a queue and answer requests. The hard part is proving that a specific request actually reached the model whose name is in the <code>model</code> field, at the context length and price the seller advertised. The difference between a reseller and a shell is invisible in the happy path — both return a plausible paragraph — so verification has to come from the edges.</p>
+
+<p>Below are the five checks we use before trusting a gateway, each runnable in a few minutes with curl and a spreadsheet.</p>
+
+<h2>Check 1: token accounting has to scale</h2>
+
+<p>Every OpenAI-compatible response carries a <code>usage</code> block. A real upstream metered its own tokens; a shell either hardcodes a plausible number or estimates with a crude word count. The test is simple: send the same question with a 200-token prompt and again with a 2,000-token prompt padded with harmless filler.</p>
+
+<pre><code>curl -s https://your-gateway.example/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"model":"gpt-5.4","messages":[{"role":"user","content":"'$PAD' Summarise the padding above in one line."}]}' \
+  | jq '.usage'</code></pre>
+
+<p>Expect <code>prompt_tokens</code> to move roughly tenfold and <code>completion_tokens</code> to stay close to constant. If the count barely moves, the gateway is not tokenising what it received. If the numbers are identical across two different prompts, they are generated, not measured.</p>
+
+<h2>Check 2: streaming has cadence, not a burst</h2>
+
+<p>Time to first token (TTFT) is where shells give themselves away. A shell that waits for the upstream to finish and then relays the whole body looks fine in total latency but arrives as one burst: TTFT is almost equal to total duration. A real streaming upstream sent the first token seconds before the last.</p>
+
+<p>Measure it by timestamping each SSE chunk. On a 500-token answer, genuine streaming shows a first delta well ahead of completion and steady increments; a buffered relay shows every delta inside the final 200 milliseconds. This check needs no access to the seller's infrastructure and catches the most common cheap implementation.</p>
+
+<h2>Check 3: model-specific edges must survive</h2>
+
+<p>Shells route everything to one underlying model and paper over the differences. Edge cases expose it:</p>
+
+<ul><li>Long context. A model advertised at 400k tokens must accept a 300k-token prompt without truncation. A 32k-backed shell silently drops the middle or returns a context-length error it attributes to you.</li><li>Tool calls. The exact shape of <code>tool_calls</code>, the id format, and how parallel calls are numbered differ per provider. A translator that rewrites one schema into another leaks artefacts.</li><li>Reasoning and media. Whether a <code>reasoning_content</code> field exists, whether image input is accepted at all, and what <code>finish_reason</code> appears on a refusal are all model-specific.</li></ul>
+
+<p>Pick two cheap checks per provider family and run them once. A shell passes neither.</p>
+
+<h2>Check 4: the metadata surface has to hold up against official docs</h2>
+
+<p>This is the check that takes the longest to fake, because it is cumulative. A gateway that carries 336 models has to publish, per model, the context window, capability flags, the official price and its tiers, and a source link — otherwise its buyers cannot price anything. Our own <a href="https://ai.dijinlong.com/model-docs">model reference pages</a> are the version of that surface we are willing to be judged on: one page per model, official price with tiers, and a source link per entry.</p>
+
+<table>
+<thead><tr><th>What a shell shows</th><th>What a real gateway shows</th></tr></thead>
+<tbody>
+<tr><td>A model list that stops at the popular 20</td><td>Every model it can actually route, with a page each</td></tr>
+<tr><td>One price per model, no tiers</td><td>Input and output priced separately, plus per-image / per-second units</td></tr>
+<tr><td>No source links</td><td>A link back to the provider's own documentation per model</td></tr>
+<tr><td>Context limits copied into marketing copy</td><td>Context limits stated on the model's own page, next to the price</td></tr>
+</tbody>
+</table>
+
+<p>Cross-check three models from the list against the provider's official docs. If the context window, the unit and the tier all match, the catalogue is maintained by someone reading primary sources.</p>
+
+<h2>Check 5: failures are specific, and uptime is measured</h2>
+
+<p>Error behaviour is a fingerprint. A real upstream returns a 429 with <code>Retry-After</code> and a provider-shaped message, a 400 that names the offending parameter, a 401 that distinguishes "bad key" from "key lacks this model". A shell returns a generic body, often a 500 for everything, because it has only one code path.</p>
+
+<p>Availability claims deserve the same scepticism. An uptime figure that is 100% for every model is marketing. What we publish on the <a href="https://ai.dijinlong.com/status">status page</a> is availability derived from real buyer calls per model family, and it shows "no data" where no buyer has called — which is the honest answer, and not one a dashboard vendor would choose to print.</p>
+
+<h2>What these checks do not prove</h2>
+
+<p>They catch shells. They do not prove that a price is fair, that a seller's margin is reasonable, or that a model is good. Those are separate questions, answered by comparing published per-model prices side by side and by reading each model's own reference page. Nor do they prove a specific request was billed at the price shown — only your invoice can do that.</p>
+
+<p>A gateway is a scheduling and billing system, not a name in a JSON field. The five checks above test the parts that a shell cannot fake cheaply: metering, streaming shape, per-model edges, a maintained catalogue, and honest failure reporting. If a seller passes all five and still quotes a price you like, you are probably buying something real. The <a href="https://ai.dijinlong.com/faq">FAQ</a> covers the billing questions that usually follow.</p>
+<footer><p>LONG AI runs a marketplace where sellers price their own quota behind one OpenAI-compatible endpoint. Prices and per-model references: <a href="https://ai.dijinlong.com/pricing">ai.dijinlong.com/pricing</a> · <a href="https://ai.dijinlong.com/en">English site</a></p></footer>
+</body>
+</html>
+
