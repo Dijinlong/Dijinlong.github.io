@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One image, 41 prices: what per-image tiers do to a budget line</title>
+<meta name="description" content="On a board of 95 model listings only 3 are billed per image, and inside one of them the same picture costs 41x more depending on two parameters you control. What that does to a budget line.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+ul,ol{margin:12px 0 12px 22px}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>One image, 41 prices: what per-image tiers do to a budget line</h1>
+<p class="meta">Published 2026-12-04 · LONG AI Engineering Notes</p>
+
+<p>Most cost conversations about model APIs are about tokens. That works until the first image call lands in the log, because the unit changes and the arithmetic that surrounds it changes with it. On our board at the 2026-12-04 snapshot there are 95 model listings; three of them are billed per image rather than per token. Those three lines are where budgets quietly break.</p>
+
+<h2>The 41x spread sits inside a single model</h2>
+
+<p>Take the largest of the three, <code>gpt-image-2</code>. Its official ladder has nine price points, and they are not a smooth curve. The list price of one image, by quality tier and resolution:</p>
+
+<table>
+<tr><th>Tier</th><th>1K</th><th>2K</th><th>4K</th></tr>
+<tr><td>Low</td><td>$0.01</td><td>$0.01</td><td>$0.02</td></tr>
+<tr><td>Medium</td><td>$0.05</td><td>$0.05</td><td>$0.11</td></tr>
+<tr><td>High</td><td>$0.20</td><td>$0.20</td><td>$0.41</td></tr>
+</table>
+
+<p>The cheapest image and the dearest image come from the same model, same API, same key. The ratio is 41x. The two sibling variants on the board carry fifteen tiers each, from $0.01 at low 1K to $0.43 at their top 4K — 43x, and a wider gap than the primary model.</p>
+
+<p>This is the part teams underestimate. A per-token model has one price to argue about; a per-image model has a matrix, and the caller picks the cell. Nobody "accidentally" spends 41x on tokens, because token count is roughly proportional to what you asked for. An image at high 4K is one function argument away from an image at low 1K, and both look like "one image" in the dashboard.</p>
+
+<h2>Seller discount is the smaller lever</h2>
+
+<p>The same board shows three sellers on <code>gpt-image-2</code>, asking 95%, 80% and 50% off list. The deepest of those is a 20x reduction. So the comparison is blunt: choosing the cheapest seller is worth up to 20x, choosing the lowest tier is worth up to 41x. Picking a good seller on the wrong tier still costs more than picking the worst seller on the right tier.</p>
+
+<table>
+<tr><th>Lever</th><th>What moves</th><th>Range at snapshot</th></tr>
+<tr><td>Quality + resolution args</td><td>which cell of the ladder you buy</td><td>41x–43x</td></tr>
+<tr><td>Seller choice</td><td>percent off the same cell</td><td>up to 20x</td></tr>
+</table>
+
+<p>That ordering is the opposite of how most buyers behave. Procurements start with "find the cheapest provider" and stop there; the resolution default is whatever the example snippet had.</p>
+
+<h2>The other 92 lines are billed by tokens, and two of those tokens are images</h2>
+
+<p>Token billing does not disappear when images enter the request. Image-capable text models expose an image input price and an image output price alongside the normal input and output rates — on this board the image input rate is quoted per token, not per picture, so one attachment becomes a variable number of billed tokens depending on how the provider tokenizes it.</p>
+
+<p>Which means a single product flow can mix three units: tokens for the prompt, tokens for the attached image, and a flat per-image charge for the generated picture. Three units, three rounding behaviours, one invoice line. Per-model detail lives on the <a href="https://ai.dijinlong.com/model-docs">model documentation pages</a>, and the live numbers are on the <a href="https://ai.dijinlong.com/pricing">pricing table</a>.</p>
+
+<h2>What the response actually tells you</h2>
+
+<p>The only way to keep a per-image budget honest is to read the usage block back and store it, rather than trusting your own estimate of what you asked for. A pattern that has held up across providers:</p>
+
+<pre><code>def image_cost(resp, per_image_price, token_in_rate, token_out_rate):
+    """resp: parsed API response. Returns (total_cost, breakdown)."""
+    usage = resp.get("usage") or {}
+    images = len(resp.get("data") or [])
+    # per-image charge is flat: it does not depend on token counts
+    flat = images * per_image_price
+    tin = usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
+    tout = usage.get("completion_tokens", 0) or usage.get("output_tokens", 0)
+    tokens = tin * token_in_rate + tout * token_out_rate
+    return round(flat + tokens, 6), {
+        "images": images, "flat": round(flat, 6),
+        "prompt_tokens": tin, "output_tokens": tout,
+        "token_cost": round(tokens, 6),
+    }
+</code></pre>
+
+<p>Log the breakdown, not just the total. When the monthly number moves, the question is always which of the three terms moved, and a single total cannot answer it.</p>
+
+<h2>A budgeting rule that survives tier changes</h2>
+
+<p>Budget per image, then derive the volume you can afford — not the other way around. If the product needs 20,000 images a month, the difference between $0.01 and $0.41 is $200 versus $8,200, and no seller discount closes a gap that size. Write the per-image ceiling into the config next to the model name, and fail loudly when a call would exceed it instead of silently downgrading quality.</p>
+
+<p>The second rule is about drift. Tier tables get revised; a ladder that had nine steps today can have eleven next quarter. Pin the tier labels you actually use, and re-read the board rather than the cached copy in your repo. The <a href="https://ai.dijinlong.com/model-plaza">model plaza</a> shows the current ladder per listing, including which sellers are live on it.</p>
+
+<h2>Four checks before wiring image calls into a product</h2>
+
+<ol>
+<li><strong>Confirm the billing mode.</strong> Per image, per token, or both in one request. The board labels each listing, and a listing with a per-request price is a different animal from one with a token rate.</li>
+<li><strong>Record the tier in the request log.</strong> Quality and resolution belong in telemetry, next to the model name. Without them a cost regression is unattributable.</li>
+<li><strong>Treat images per request as a multiplier.</strong> A call that returns four images pays four times the flat charge; retries pay again.</li>
+<li><strong>Do not assume a video line behaves the same.</strong> At this snapshot no listing on the board is billed per second, so any per-second estimate in your plan is an assumption, not a quoted rate — mark it as such.</li>
+</ol>
+
+<p>None of this is exotic. It is the ordinary discipline of knowing which unit you are buying, applied to the one line where the unit silently multiplies. Questions about how a specific listing bills are collected on the <a href="https://ai.dijinlong.com/faq">FAQ page</a>.</p>
+
+<footer>Data snapshot: model plaza API, 2026-12-04 19:05 UTC+8 — 95 listings, 3 billed per image. Prices shown are list prices in USD as published per listing; seller asks are percent-off values at the same snapshot. LONG AI Engineering Notes.</footer>
+</body>
+</html>
