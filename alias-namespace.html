@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>95 model names, nine channels: why a model catalog needs a namespace</title>
+<meta name="description" content="A model id is an interface, not a label. Canonical names, alias tables and cache keys inside a 95-entry model marketplace.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+ul,ol{margin:12px 0 12px 22px}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<p>Every SDK call carries one string that decides three things at once: which upstream receives the request, what you pay per token, and which quirks you inherit. That string is the <code>model</code> field. Most teams treat it as a label — a nickname they copy from a doc page once and paste forever. In a single-vendor world that works. In a marketplace it quietly becomes the most fragile line in the codebase.</p>
+
+<p>This note is about the naming layer, using the current public snapshot of a model plaza: 95 live entries, split 92 text and 3 image, read at 2026-12-04 20:00 UTC+8. The point is not the count. The point is that inside those 95 strings sit three separate identity problems that look like one.</p>
+
+<h2>Why a model string is a contract, not a label</h2>
+
+<p>A model id is an interface. It promises a tokenizer, a context window, a pricing unit, a response schema, and a fallback behaviour. When two ids resolve to the same weights but different prices, the string is the only thing that separates a 3x bill from a 1x bill. When two ids share a family name but differ by one suffix, the string is the only thing separating a 200K context from a 128K one.</p>
+
+<p>That is why the string has to be resolved, not merely forwarded. A gateway that passes whatever the client typed straight upstream has no place to answer three ordinary questions: does this name exist, which channel serves it, and if that channel is down, what is allowed to take over? See <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a> for the catalogue shape we resolve against.</p>
+
+<h2>What the snapshot actually contains</h2>
+
+<p>Split by channel label, the 95 entries look like this — 79 under eight named channels, and 16 in the OpenAI-compatible pool that carries no single vendor label:</p>
+
+<table>
+<tr><th>Channel label</th><th>Entries</th><th>Naming pattern seen</th></tr>
+<tr><td>openai</td><td>28</td><td><code>gpt-6.1-sol</code>, <code>qwen3.8-max</code></td></tr>
+<tr><td>anthropic</td><td>14</td><td><code>claude-opus-4-5</code> … <code>claude-opus-4-8</code></td></tr>
+<tr><td>zhipu</td><td>12</td><td><code>glm-5.1</code> … <code>glm-5.3</code>, <code>-flash</code></td></tr>
+<tr><td>gemini</td><td>10</td><td><code>gemini-3.8-flash-high</code></td></tr>
+<tr><td>kimi</td><td>6</td><td><code>kimi-k3.1-pro-highspeed</code></td></tr>
+<tr><td>grok</td><td>4</td><td><code>grok-*</code></td></tr>
+<tr><td>deepseek</td><td>3</td><td><code>deepseek-v4-flash</code>, <code>-v4.1-flash</code></td></tr>
+<tr><td>minimax</td><td>2</td><td><code>MiniMax-M3</code>, <code>minimax-m3.1-flash</code></td></tr>
+<tr><td>compatible pool</td><td>16</td><td><code>muse-spark-1.3</code>, <code>mimo-v2.6-pro</code>, <code>step-5-preview</code></td></tr>
+</table>
+
+<p>Two facts jump out. Version density is uneven: <code>glm</code> appears in 8 distinct names, <code>claude-opus-4</code> in 4, three other stems in 3 each. And case is not consistent — <code>MiniMax-M3</code> and <code>minimax-m3.1-flash</code> are one vendor written two ways, which breaks any exact-match layer.</p>
+
+<h2>The three kinds of drift</h2>
+
+<p><b>Version drift.</b> A family grows suffixes: <code>-4-5</code>, <code>-4-6</code>, <code>-4-7</code>. A client pinned to <code>-4-5</code> is not wrong, but it is paying the old price for the old window. Nobody notices until a long prompt starts failing at a boundary that used to be fine.</p>
+
+<p><b>Case and punctuation drift.</b> <code>MiniMax-M3</code> versus <code>minimax</code>-prefixed names. Hyphen versus dot in version numbers (<code>v4.1</code> and <code>4-5</code> coexist). Without normalisation these are two models to your router and one model to your bill.</p>
+
+<p><b>Channel drift.</b> The same weights can be served through more than one upstream, at different prices and different rate limits. The name tells you the model; only the resolution table tells you the channel. That table is what <a href="https://ai.dijinlong.com/model-docs">the per-model reference</a> documents per entry.</p>
+
+<h2>Put the mapping in one table, not in code paths</h2>
+
+<p>The cheapest durable fix is a single canonical table with explicit aliases, loaded once, and one resolver that refuses to guess. Refusing is the important half: a resolver that silently maps an unknown string to the nearest match turns a typo into a bill.</p>
+
+<pre><code>import json, re
+
+# canonical name -> channel, aliases, and what the id promises
+CATALOG = json.load(open("catalog.json"))
+
+def norm(s: str) -> str:
+    s = s.strip().lower()
+    s = re.sub(r"[\s_]+", "-", s)
+    return re.sub(r"-{2,}", "-", s)
+
+ALIAS = {}
+for name, meta in CATALOG.items():
+    ALIAS[norm(name)] = name
+    for a in meta.get("aliases", []):
+        ALIAS[norm(a)] = name
+
+def resolve(requested: str) -> dict:
+    key = norm(requested)
+    if key not in ALIAS:
+        raise KeyError(f"unknown model id: {requested!r}")
+    name = ALIAS[key]
+    return {"model": name, **CATALOG[name]}
+</code></pre>
+
+<p>Two rules make this safe in production: aliases are accepted only at the edge (the incoming request), and everything downstream — logs, ledger, retry policy, cache — uses the canonical name. Otherwise the same workload shows up as three different rows in your cost report and you cannot tell whether the bill moved because of price or because of routing.</p>
+
+<h2>Cache keys and logs must agree with the router</h2>
+
+<p>Prompt caches inherit the same identity problem. If the cache key is the raw client string, <code>MiniMax-M3</code> and <code>minimax-m3</code> occupy two cache namespaces for one model — you pay to warm both. Key on the canonical id plus a hash of the normalised prefix, and let the alias table stay a read-mostly concern.</p>
+
+<pre><code>import hashlib
+
+def cache_key(canonical: str, prompt: str, version: int = 1) -> str:
+    h = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+    return f"v{version}:{canonical}:{h[:32]}"
+</code></pre>
+
+<h2>Validate the promise, not just the name</h2>
+
+<p>Resolution answers "which entry". It does not answer "will this entry accept my request". Context window, max output tokens and modality are per-entry properties, and a correctly resolved name can still be the wrong entry for a 300K-token prompt. Check them before dispatch, and fail at the boundary with a message that names the entry:</p>
+
+<pre><code>req = resolve("MiniMax-M3")
+if req["context_window"] &lt; prompt_tokens:
+    raise ValueError(
+        f"{req['model']} allows {req['context_window']} tokens, got {prompt_tokens}"
+    )
+</code></pre>
+
+<p>This is also where price sanity belongs. A per-entry price table lets you compute cost before dispatch and compare it against the budget line, instead of discovering the difference at invoice time. The current per-entry rates are on <a href="https://ai.dijinlong.com/pricing">the pricing page</a>, and the request-side conventions — base URL swap, auth header, streaming — are in <a href="https://ai.dijinlong.com/docs">the docs</a>.</p>
+
+<h2>The operating rule that saves the most money</h2>
+
+<p>Pin canonical names in configuration, accept aliases only from humans, and log both. When an alias resolves to a different entry than it did last month, the log shows the canonical name and the date, which is enough to explain a bill that jumped without a code change. Names are cheap to change and expensive to change silently; a 95-entry catalogue is small enough that one table plus one resolver covers it, and large enough that nobody should be memorising strings.</p>
+
+<p class="meta">Published 2026-12-05 · LONG AI Engineering Notes</p>
+<footer><p>LONG AI runs a marketplace where sellers price their own quota behind one OpenAI-compatible endpoint. Prices and per-model references: <a href="https://ai.dijinlong.com/pricing">ai.dijinlong.com/pricing</a> · <a href="https://ai.dijinlong.com/en">English site</a></p></footer>
+</body>
+</html>
