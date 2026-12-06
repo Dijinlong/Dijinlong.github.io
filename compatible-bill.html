@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A compatible endpoint is not a compatible bill: five shapes hidden behind one request format</title>
+<meta name="description" content="95 models, 82 cache-read prices, 30 cache-write prices, 3 per-image entries: why an OpenAI-compatible request still needs a per-model billing shape.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+ul,ol{margin:12px 0 12px 22px}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<p>An OpenAI-compatible endpoint answers the same request shape. It does not answer with the same bill. If you move between upstreams and keep one cost model, your forecast will be wrong in ways the response body never shows you.</p>
+
+<p>The numbers below come from our own model catalog snapshot taken 2026-12-04 20:00 UTC+8: 95 listed models across nine channels (92 text, 3 image). Only structural counts are used — how many entries carry which billing field — not absolute prices.</p>
+
+<h2>1. Cache pricing is published asymmetrically</h2>
+
+<p>82 of the 95 entries carry a cache-read price. Only 30 carry a cache-write price. That gap is the first thing a compatibility test will not catch: a prompt-cache hit is cheap on one upstream, and on another the write that created the cache is itself billable while the read is folded into the input rate.</p>
+
+<p>Practical consequence: a workload with a long shared system prompt looks 30–60% cheaper on paper, then lands 10% above forecast because the first request of every new prefix paid a write premium nobody modelled. Treat "cache-enabled" as three states — read priced, write priced, both — not a boolean.</p>
+
+<h2>2. Three of 95 do not bill per token at all</h2>
+
+<p>The request body is still a chat or generation call, but the invoice unit is the image. Any cost function that multiplies tokens by a rate will silently return zero for those entries, and zero is the most dangerous number in a billing report: it looks like a saving.</p>
+
+<p>Our catalog separates <code>billing_mode</code> into <code>token</code> and <code>image</code> for exactly this reason. Your client should branch on it before it touches a rate table.</p>
+
+<h2>3. Long-context surcharge is a flag, not a constant</h2>
+
+<p>Every entry carries <code>long_context_pricing_enabled</code>. In the current snapshot it is off for all 95, but the field exists because upstreams switch it per model and per window. Code that hardcodes "no surcharge" works until the day a 200K-token request is billed at the long-context tier and nobody changed the client.</p>
+
+<p>Read the flag, don't assume its value. The same applies to anyone running their own gateway: publish the flag even when it is false, so downstream consumers can distinguish "not applicable" from "not implemented".</p>
+
+<h2>4. Tiered pricing is a step function you have to model</h2>
+
+<p>The schema carries a per-model <code>intervals</code> list for step pricing. In this snapshot every list is empty — meaning flat pricing today, not flat pricing by design. A cost calculator built on a single input/output pair will be correct until the first tiered model is listed, and then wrong by the amount of the step, on every request, silently.</p>
+
+<table>
+<tr><th>Shape</th><th>Entries</th><th>What breaks if you ignore it</th></tr>
+<tr><td>Token billing</td><td>92 / 95</td><td>—</td></tr>
+<tr><td>Image billing</td><td>3 / 95</td><td>cost computed as zero</td></tr>
+<tr><td>Cache-read price published</td><td>82 / 95</td><td>savings overstated on 13 entries</td></tr>
+<tr><td>Cache-write price published</td><td>30 / 95</td><td>first-hit premium missed entirely</td></tr>
+<tr><td>Long-context flag enabled</td><td>0 / 95</td><td>tier switch unhandled when it flips</td></tr>
+<tr><td>Tiered intervals present</td><td>0 / 95</td><td>step function missing from the calculator</td></tr>
+</table>
+
+<h2>5. Unit and rounding differ from the rate card</h2>
+
+<p>Our catalog stores <code>input_price</code> per single token; rate cards are written per thousand or per million. Multiply, and you get the displayed number. Do it in the wrong order with integer division and a 0.0000005-per-token rate becomes 0. This is not an upstream difference, it is the difference between a stored canonical value and a presentation layer — and it is where most reconciliations fail.</p>
+
+<h2>A cost function that survives the edges</h2>
+
+<p>One function that reads the shape instead of assuming it:</p>
+
+<pre><code>def cost_of(record, input_tokens, output_tokens, cached_tokens=0):
+    pricing = record.get("pricing") or {}
+    mode = pricing.get("billing_mode", "token")
+    if mode != "token":
+        # per-image or other non-token unit: caller must supply a unit count
+        raise ValueError("non-token billing: %s" % mode)
+
+    def rate(tokens):
+        intervals = pricing.get("intervals") or []
+        if not intervals:
+            return pricing.get("input_price", 0) * tokens
+        # step function: last interval whose threshold is <= tokens
+        for it in sorted(intervals, key=lambda x: x.get("up_to", 0)):
+            if tokens <= it.get("up_to", 0):
+                return it.get("input_price", 0) * tokens
+        return intervals[-1].get("input_price", 0) * tokens
+
+    billable_in = max(input_tokens - cached_tokens, 0)
+    total = rate(billable_in) + pricing.get("output_price", 0) * output_tokens
+    if cached_tokens and pricing.get("cache_read_price"):
+        total += pricing["cache_read_price"] * cached_tokens
+    return total</code></pre>
+
+<p>The important property is not the arithmetic, it is the branch: the function refuses to guess when the unit is not a token, and it degrades to flat pricing only when the interval list is genuinely empty.</p>
+
+<h2>Five checks you can run against any gateway</h2>
+
+<pre><code>checks = [
+    ("response_has_usage", lambda r: "usage" in r),
+    ("usage_has_cached_field", lambda r: "cached_tokens" in (r.get("usage") or {})),
+    ("model_list_exposes_billing_mode", lambda m: "billing_mode" in m),
+    ("pricing_exposes_cache_write", lambda m: "cache_write_price" in m),
+    ("pricing_exposes_intervals", lambda m: "intervals" in m),
+]</code></pre>
+
+<p>Four of these five are about disclosure, not about price. A gateway that answers every request correctly but hides its billing shape is not compatible in the way that matters to a finance team — you cannot reconcile a bill you cannot reconstruct.</p>
+
+<h2>What this means when you buy</h2>
+
+<p>The same input string is priced through different shapes on different upstreams. Before committing volume, ask for the billing shape per model, in the same structured form you would ask for a rate: unit, cache read, cache write, long-context flag, tier thresholds. If an upstream answers "it's OpenAI-compatible", that answer is about the request, not the invoice.</p>
+
+<p>Per-model billing shapes and current rates: <a href="https://ai.dijinlong.com/pricing">published rate table</a>. Field definitions for the catalog records: <a href="https://ai.dijinlong.com/model-docs">model reference</a>. The live catalog itself: <a href="https://ai.dijinlong.com/model-plaza">model plaza</a>. Health of each channel: <a href="https://ai.dijinlong.com/status">status page</a>.</p>
+
+<p class="meta">Published 2026-12-06 · LONG AI Engineering Notes</p>
+<footer><p>LONG AI runs a marketplace where sellers price their own quota behind one OpenAI-compatible endpoint. Prices and per-model references: <a href="https://ai.dijinlong.com/pricing">ai.dijinlong.com/pricing</a> · <a href="https://ai.dijinlong.com/en">English site</a></p></footer>
+</body>
+</html>
