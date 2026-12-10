@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>486 listed prices against the official rate: the median is parity, the top decile is 20x</title>
+<meta name="description" content="On a 2026-10-23 catalog snapshot, 486 models carried both a listed and an official input rate. 207 sat within 2% of parity, 199 above, 88 below; the top decile reached 20x and the tail hit 532x on what looks like a unit mismatch.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>486 listed prices against the official rate: the median is parity, the top decile is 20x</h1>
+<p>The phrase "official price" gets used as if it were a fixed reference point. On a marketplace it is a comparison, and the comparison has a distribution. We measured that distribution on one catalog snapshot, and the shape of it is more useful than any single number in it.</p>
+
+<h2>What is actually being compared</h2>
+
+<p>Every catalog record carries two price fields: the rate the listing displays, and the vendor's own published rate for the same model. Both are per-token input rates in the same unit, so the ratio between them is a dimensionless number. We took every entry in the snapshot that had both fields populated and divided one by the other.</p>
+
+<p>Of 666 unique model names in the snapshot, <strong>486</strong> had both rates. The remaining 180 were missing one side, mostly because the model is served through a channel with no published vendor rate to compare against. Those are excluded rather than imputed — a missing denominator is not a zero.</p>
+
+<h2>The median is parity, and that is the surprise</h2>
+
+<p>The median ratio is <strong>1.000</strong>. Half the catalog is displayed at the vendor's own rate. In raw counts: 207 records sit within 2% of parity, 199 sit above it, 88 sit below.</p>
+
+<table>
+<tr><th>Percentile</th><th>Listed / official input rate</th><th>Reading</th></tr>
+<tr><td>p10</td><td>0.53</td><td>cut to roughly half the vendor rate</td></tr>
+<tr><td>p25</td><td>1.00</td><td>parity</td></tr>
+<tr><td>p50</td><td>1.00</td><td>parity</td></tr>
+<tr><td>p75</td><td>3.35</td><td>three times the vendor rate</td></tr>
+<tr><td>p90</td><td>20.34</td><td>twenty times</td></tr>
+<tr><td>max</td><td>532.48</td><td>unit mismatch, see below</td></tr>
+</table>
+
+<p>So the market is bimodal: a large block at parity, a smaller block discounted to about half, and a long right tail where the listing is several times the vendor rate. A single median hides all three. If you budget from "the median is parity" you will be wrong by a factor of twenty on one model in ten.</p>
+
+<h2>Where the tail breaks, and why it matters</h2>
+
+<p>The maximum, 532×, belongs to one model family listed under three namespace prefixes. Its output ratio is 26.6×, which does not move in step with the input ratio — a signature of the two fields being expressed in different units, not of a seller charging 532 times the vendor rate. The minimum, 0.011×, looks like the mirror image of the same mistake.</p>
+
+<p>That is the practical rule: when a ratio is extreme, the first hypothesis is a unit error, the second is a different product (a fine-tune, a quantized variant, a different context tier). Only then a price. A 532× multiple is usually a field that means something else.</p>
+
+<h2>A function that separates the cases</h2>
+
+<p>The check below takes the snapshot, computes the ratio, and buckets each record by whether it is parity-like, discounted, or extreme enough to inspect by hand. It is deliberately dumb: no statistics, just thresholds you can defend in a code review.</p>
+
+<pre><code>import json
+
+SNAPSHOT = "plaza-20261023.json"
+PARITY_BAND = 0.02     # within 2% counts as parity
+EXTREME = 10.0         # above this, suspect a unit mismatch first
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["data"]["groups"]
+
+def pairs(groups):
+    seen = {}
+    for group in groups:
+        for model in group.get("models", []):
+            seen.setdefault(model["name"], model)
+    out = []
+    for name, model in seen.items():
+        listed = (model.get("pricing") or {}).get("input_price")
+        official = (model.get("official_pricing") or {}).get("input_price")
+        if listed and official and official &gt; 0:
+            out.append((name, listed / official))
+    return out
+
+def bucket(ratio):
+    if abs(ratio - 1.0) &lt;= PARITY_BAND:
+        return "parity"
+    if ratio &gt; EXTREME or ratio &lt; 1.0 / EXTREME:
+        return "inspect-units"
+    return "above" if ratio &gt; 1.0 else "below"
+
+if __name__ == "__main__":
+    rows = pairs(load(SNAPSHOT))
+    counts = {}
+    for name, ratio in rows:
+        counts[bucket(ratio)] = counts.get(bucket(ratio), 0) + 1
+    print(len(rows), counts)
+    for name, ratio in sorted(rows, key=lambda r: -r[1])[:5]:
+        print(f"{ratio:9.2f}x  {name}")
+</code></pre>
+
+<p>Run it on the same snapshot and you get 486 pairs split across four buckets. That is the whole value: the extreme bucket is a to-do list, not a chart.</p>
+
+<h2>What to ask a seller before you compare</h2>
+
+<p>Ask for the two numbers separately and ask what unit each is in. "Our price is 30% of official" is not a comparison until both sides name the same quantity — per million tokens, per thousand characters, per image, per second of audio. Three of the four billing shapes in this catalog quote something other than per-token, so a ratio computed across shapes is arithmetic, not analysis.</p>
+
+<p>Then ask whether the listed rate is a floor or a ceiling. On the same snapshot, 475 records carried discount tiers, and the tier floor is what a buyer actually negotiates toward — the listed rate can be three times the vendor rate and still end up below it once a tier applies. Comparing the headline without the tier is comparing the sticker, not the price.</p>
+
+<h2>Limits of this snapshot</h2>
+
+<p>This is one snapshot at 2026-10-23, and the two price fields are catalog metadata, not quotes. Percentiles describe the shape of a market; individual ratios are not stable enough to decide on, and the extreme bucket is far more likely to be a data-quality artifact than a signal.</p>
+
+<p>The rate table with both columns per model: <a href="https://ai.dijinlong.com/pricing">published pricing</a>. Field definitions, including which price field means what: <a href="https://ai.dijinlong.com/model-docs">model reference</a>. The catalog these numbers were taken from: <a href="https://ai.dijinlong.com/model-plaza">model plaza</a>. Which channels are answering right now: <a href="https://ai.dijinlong.com/status">status</a>.</p>
+
+<p class="meta">Snapshot 2026-10-23 · 666 unique catalog entries, 486 with both listed and official input rates · ratios computed from published per-token fields, absolute prices not disclosed</p>
+<footer><p>LONG AI runs a marketplace where sellers price their own quota behind one OpenAI-compatible endpoint. Prices and per-model references: <a href="https://ai.dijinlong.com/pricing">ai.dijinlong.com/pricing</a> &middot; <a href="https://ai.dijinlong.com/en">English site</a></p></footer>
+</body>
+</html>
