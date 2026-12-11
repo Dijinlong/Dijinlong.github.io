@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>152 of 704 catalog entries have no token price: the per-request carriers</title>
+<meta name="description" content="On a 2026-10-23 catalog snapshot, 552 of 704 model records are billed by token and 152 by request. In video, 63 of 64 records carry no token field at all, so any per-token budget for those models is an invented number.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>152 of 704 catalog entries have no token price: the per-request carriers</h1>
+<p>A budget built on "price per million tokens" only works for the part of a catalog that is actually billed that way. On our own snapshot, that is 552 records out of 704. The other 152 — images, video, 3D — are billed by the request, and one category is almost entirely in that bucket: of 64 video records, <strong>63 carry no token field at all</strong>. Anyone estimating video spend from a token rate is estimating a number the price table does not contain.</p>
+
+<h2>What the snapshot contains</h2>
+
+<p>Numbers come from a catalog snapshot taken 2026-10-23 20:00 (UTC+8): 704 records in stock, spread across eight channel families (408 OpenAI-compatible, 85 Kimi, 58 MiniMax, 45 DeepSeek, 40 Anthropic, 35 Zhipu, 24 Gemini, 9 Grok). Three price fields decide the carrier: a non-zero <code>input_price</code> means token billing, a <code>per_request_price</code> means per-request billing, and neither set means no price at all — a state that happened to be empty in this snapshot but does occur on freshly listed models.</p>
+
+<p>Carrier counts are 552 token, 89 image-mode, 63 video-mode. The mode is a carrier flag, not a category: some of the 89 image-mode records are text models with an attached image capability, and their token price refers to the text part only.</p>
+
+<h2>The category matrix</h2>
+
+<p>Read by category rather than by carrier flag, the split is sharper:</p>
+
+<table>
+<tr><th>Category</th><th>Records</th><th>Token</th><th>Per request</th><th>Per-request share</th></tr>
+<tr><td>text</td><td>488</td><td>488</td><td>0</td><td>0%</td></tr>
+<tr><td>image</td><td>75</td><td>9</td><td>66</td><td>88%</td></tr>
+<tr><td>video</td><td>64</td><td>1</td><td>63</td><td>98%</td></tr>
+<tr><td>speech</td><td>28</td><td>28</td><td>0</td><td>0%</td></tr>
+<tr><td>3d</td><td>27</td><td>4</td><td>23</td><td>85%</td></tr>
+<tr><td>embedding</td><td>14</td><td>14</td><td>0</td><td>0%</td></tr>
+<tr><td>ocr</td><td>4</td><td>4</td><td>0</td><td>0%</td></tr>
+<tr><td>sound / music</td><td>4</td><td>4</td><td>0</td><td>0%</td></tr>
+<tr><td><strong>total</strong></td><td><strong>704</strong></td><td><strong>552</strong></td><td><strong>152</strong></td><td><strong>21.6%</strong></td></tr>
+</table>
+
+<h2>Why generation categories land on the request</h2>
+
+<p>The rule is mechanical: per-request billing applies when the output has no token count to bill against. One image request returns one to four images; one video request returns a fixed number of seconds; one 3D request returns a mesh. None of those responses carry a comparable usage count, so turning them into tokens requires a conversion factor that no vendor publishes.</p>
+
+<p>Speech synthesis goes the other way: all 28 records are token-billed, because character counts and audio duration both convert cleanly. Embeddings behave the same, for the same reason — the response's usage field already carries a token count. So the practical test for a new model is not the documentation, it is the response shape: does the usage object contain a token count? Token billing if yes, request billing if the only countable thing is images or seconds.</p>
+
+<p>The trap is mixed records. The nine image-category entries that carry a token price are text-capable models; comparing their token rate against a pure image model's per-image rate produces a three-times error on the same picture. The 4 token-priced 3D records work the same way: the token price covers the text understanding step, while mesh generation is billed in a different field that a naive read of <code>input_price</code> never touches.</p>
+
+<h2>What a conversion factor costs you</h2>
+
+<p>Suppose an image model bills 0.05 per image and a related text model bills 0.00015 per thousand output tokens. At a conversion of 1000 tokens per image the picture costs 0.15 — three times the real price. At 200 tokens per image it costs 0.03, forty percent under. Three common conversions (256, 1000, 2000 tokens per image) span an eight-times range around a price that was never in doubt.</p>
+
+<p>The error is in the conversion, not the model. At annual request volumes it scales linearly, which is how a five-percent budget variance becomes a category that overshoots by half.</p>
+
+<h2>Keeping the two carriers apart</h2>
+
+<p>Do not convert. Bill each carrier on its own terms and merge at the end:</p>
+
+<pre><code>def estimate(calls, price_table):
+    total, detail = 0.0, {"token": 0.0, "per_request": 0.0}
+    for c in calls:
+        pricing = price_table[c["model"]]["pricing"]
+        if pricing.get("per_request_price"):
+            cost = pricing["per_request_price"] * c["count"]
+            detail["per_request"] += cost
+        elif pricing.get("input_price"):
+            cost = (pricing["input_price"] * c["in_tokens"]
+                    + pricing["output_price"] * c["out_tokens"])
+            detail["token"] += cost
+        else:
+            raise ValueError("no price field: %s" % c["model"])
+        total += cost
+    return {"total": round(total, 6),
+            "by_carrier": {k: round(v, 6) for k, v in detail.items()}}
+</code></pre>
+
+<p>Choose the branch from the price fields, never from the model name. Our own catalog contains a record named for image work that bills by token; a name-based branch mis-prices it by a factor nobody notices until the invoice arrives. Field semantics are documented per model in the <a href="https://ai.dijinlong.com/model-docs">model reference</a>, and the record-level table is on the <a href="https://ai.dijinlong.com/pricing">pricing page</a>.</p>
+
+<h2>Three questions before buying a per-request model</h2>
+
+<p>First, what is the unit — one image, one five-second clip, one mesh? Same price, different quantity. Second, what happens on the second unit: some vendors surcharge per additional image, others jump to a fixed multiple, and the two diverge completely once volume doubles. Third, do failed requests bill? Token-billed models usually settle only what they return; per-request models often bill on dispatch, which turns three retries into three charges. One day of retry traffic in our logs pushed image spend forty percent above plan, and the cause was the retry policy, not the model.</p>
+
+<h2>What this snapshot cannot tell you</h2>
+
+<p>It counts records, not models: 38 name groups appear on more than one channel, so "category share" is a share of records. It trusts the carrier flag as declared by the channel rather than reconciling every settlement. And per-request prices are recorded at the base tier only; resolution, duration and concurrency surcharges sit outside this count.</p>
+
+<p>Hold those three limits in mind and the matrix is a usable budgeting input. Ignore them and it becomes another precise-looking table that does not reconcile. Browse the full set of records on the <a href="https://ai.dijinlong.com/model-plaza">model plaza</a>, and check which channels are answering before you commit volume on the <a href="https://ai.dijinlong.com/status">status page</a>.</p>
+
+<p class="meta">Snapshot 2026-10-23 · 704 records across 8 channel families · carrier determined by populated price fields, not by model name · absolute prices not disclosed</p>
+<footer><p>LONG AI runs a marketplace where sellers price their own quota behind one OpenAI-compatible endpoint. Prices and per-model references: <a href="https://ai.dijinlong.com/pricing">ai.dijinlong.com/pricing</a> &middot; <a href="https://ai.dijinlong.com/en">English site</a></p></footer>
+</body>
+</html>
