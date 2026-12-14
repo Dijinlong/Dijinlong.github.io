@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A catalog average is not a price: how mixing categories inflates a per-request budget by 2.4x</title>
+<meta name="description" content="A 704-record catalog snapshot: per-request prices average 0.114 USD against a median of 0.047 USD, because 3D, video and image prices share one column.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+</head>
+<body>
+<h1>A catalog average is not a price: how mixing categories inflates a per-request budget by 2.4x</h1>
+<p class="meta">Snapshot 2026-10-23 20:00 UTC+8 · 704 records · 8 upstreams · 9 categories</p>
+<p>Most buyers read a model catalog the same way they read a price list: pick a row, look at the number, compare. That works for a single model. It breaks the moment you average a column and call it "the market price", because the column is not one market.</p>
+<p>On a 704-record catalog snapshot taken 2026-10-23 20:00 UTC+8, the per-request price column averages 0.114 USD but has a median of 0.047 USD. The average is 2.43 times the median, because three categories are sitting in one column.</p>
+<h2>Two pricing columns, two different distributions</h2>
+<p>The snapshot has 552 records priced per token and 151 priced per call. Token prices are written as "X dollars per million tokens" and most of them live within one order of magnitude of each other: p10 is 1.50e-07, p50 is 1.50e-06, p90 is 3.00e-06. That is a narrow band. The mean sits at 1.691e-06, only 13% above the median, and 195 of 552 records are above the mean. For a column like this, mean and median tell almost the same story.</p>
+<p>The per-request column is the opposite. It holds images, video seconds and 3D jobs, which cost wildly different amounts to produce.</p>
+<h2>Split by category and the 2.43 disappears</h2>
+<p>For 3D jobs the median is 0.3190 USD and the mean is 0.4193, a ratio of 1.31. For video it is 0.0600 against 0.0803, a ratio of 1.34. For images it is 0.0299 against 0.0446, a ratio of 1.49. Each category on its own is mildly skewed. Put them together and the ratio jumps to 2.43, because only 22 of the 151 records are 3D jobs and those 22 carry the top of the range.</p>
+<table><tr><th>Category</th><th>Records</th><th>Median (USD)</th><th>Mean (USD)</th><th>Mean / median</th><th>p90 (USD)</th></tr><tr><td>3D</td><td>22</td><td>0.3190</td><td>0.4193</td><td>1.31</td><td>0.8642</td></tr><tr><td>Video</td><td>63</td><td>0.0600</td><td>0.0803</td><td>1.34</td><td>0.1452</td></tr><tr><td>Image</td><td>66</td><td>0.0299</td><td>0.0446</td><td>1.49</td><td>0.0747</td></tr><tr><td>Mixed</td><td>151</td><td>0.0470</td><td>0.1141</td><td>2.43</td><td>0.2500</td></tr></table>
+<p>The tail is heavy enough to matter: the top 10% of the 151 records account for 49.5% of the summed price, and the cheapest call in the catalog is flux-schnell at 0.003 USD while the most expensive is hi3d-3.0 at 1.30 USD, a 433x spread inside one column.</p>
+<h2>What a mixed average does to a real budget</h2>
+<p>Take a month of 200 images, 10 short videos and 2 3D rebuilds. Priced at the medians, the bill is 200 × 0.0299 + 10 × 0.0600 + 2 × 0.3190 ≈ 5.98 + 0.60 + 0.64 = 7.22 USD. Priced at the mixed column's mean, the same work becomes 200 × 0.0446 + 10 × 0.0803 + 2 × 0.4193 ≈ 8.92 + 0.80 + 0.84 = 10.56 USD. Same workload, 46% more budget, and nearly all of the difference comes from the two 3D jobs being averaged against a column that is mostly images.</p>
+<p>The specific numbers live in <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a> and are recomputed from the same snapshot on <a href="https://ai.dijinlong.com/docs">the public report page</a>, so nothing here depends on a private measurement.</p>
+<h2>The token column hides its spread in a different way</h2>
+<p>Token pricing looks tame because the mean and median agree, not because the range is small. p90 over p10 is 20x. The interesting number is not the average across all 552 records; it is the median per upstream: deepseek 1.50e-07, minimax 3.00e-07, kimi 9.50e-07, zhipu 1.00e-06, openai 1.50e-06, gemini 1.50e-06, grok 2.00e-06 and anthropic 4.50e-06. That is a 30x gap for the same task shape.</p>
+<p>That gap is where a budget actually goes wrong. A single "average token price" flattens a 30x choice into one number, and an agent loop that routes 60% of its calls to the expensive channel will look reasonable on paper and cost three times the estimate.</p>
+<h2>Three rules for reading a catalog</h2>
+<p>First, never average across categories. Average the column you will actually bill against, then weight by your own traffic mix, because your mix is not the catalog's mix.</p>
+<p>Second, use the median for planning and p90 for exposure. The median tells you what a typical call costs; p90 tells you what a bad month costs. Both are published, or can be computed from the pricing data behind <a href="https://ai.dijinlong.com/pricing">the pricing page</a>,</p>
+<p>Third, treat token price as a per-channel decision, not a per-catalog one. The p50 per upstream spans 30x; the difference between routing correctly and routing by habit is larger than any discount a marketplace can advertise.</p>
+<p>The catalog is a schema as much as a price list, and the field semantics matter. An output price and a cache-write price are not interchangeable numbers, and a per-request record with no token price is not missing data, it is a different billing shape. The <a href="https://ai.dijinlong.com/model-docs">model docs</a> describe each field; the <a href="https://ai.dijinlong.com/status">status page</a> tells you which upstream is live when you are choosing between equal prices. Check both before you put a mean in a spreadsheet and call it a budget.</p>
+
+<footer><p>LONG AI · OpenAI-compatible gateway, one key across 9 categories. <a href="https://ai.dijinlong.com/pricing">pricing</a> · <a href="https://ai.dijinlong.com/model-docs">model docs</a> · <a href="https://ai.dijinlong.com/status">status</a></p></footer>
+</body>
+</html>
