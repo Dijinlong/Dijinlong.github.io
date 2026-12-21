@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The price on the board is a 720P price: five per-second video listings and the tiers behind them</title>
+<meta name="description" content="A 139-listing snapshot: 5 video lines billed per second with resolution tiers, 8 image lines across two billing modes. The displayed price is one cell of the ladder.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+<style>figure{margin:20px 0}figure img{display:block;width:100%;border:1px solid #e5e7eb}figcaption{font-size:13px;color:#6b7280;margin-top:6px}</style></head>
+<body>
+<h1>The price on the board is a 720P price: five per-second video listings and the tiers behind them</h1>
+<p class="meta">Snapshot 2026-12-21 · 139 listings · 126 text · 8 image · 5 video · 5 per-second video lines</p>
+<p>On 2026-12-04 the model plaza snapshot had 95 listings and not one of them was billed per second. On 2026-12-21 the same board has 139 listings: 126 text, 8 image, 5 video. All five video lines are billed per second, and the eight image lines are billed either per image or per token. The unit is visible on each listing. What is not visible is that the single price shown for a listing is one cell of a tier table, and which cell it is differs from model to model.</p>
+<figure><img src="https://dijinlong.github.io/img/1221/cover.png" alt="LONG AI model plaza snapshot 2026-12-21: 139 listings, 5 per-second video" style="max-width:100%;height:auto;border-radius:8px"><figcaption>LONG AI model plaza snapshot 2026-12-21: 139 listings, 5 per-second video</figcaption></figure>
+<h2>A five-line segment turns into a 3,000-second budget</h2>
+<p>Per-token pricing scales with tokens, which roughly track the size of the request. A per-second price scales with the length of the clip, which is a parameter you set. Ten 10-second clips a day for a month is 3,000 seconds. At seedance-2.5's displayed rate of $0.22581 per second that is $677.43 a month. The same workload on seedance-2.5 at 1080P is $1,676.88, and at 4K $2,700.42. On seedance-2.0-mini at 720P it is $222.63; on minimax-h3-max at 480P, $147.87; on grok-imagine-video-1.5-lite, $60.00 flat per second with no tiers.</p>
+<figure><img src="https://dijinlong.github.io/img/1221/fig2-monthly-bill.png" alt="One month of 10-second clips across video listings: from $60 to $2,700.42" style="max-width:100%;height:auto;border-radius:8px"><figcaption>One month of 10-second clips across video listings: from $60 to $2,700.42</figcaption></figure>
+<p>Same ten clips, a 45x gap between the cheapest line here and the dearest. The line you pick is a bigger lever than any discount, and the tier you pick inside the line is nearly as large.</p>
+<h2>The displayed price is one tier, and not the same tier on every line</h2>
+<p>seedance-2.5 lists four resolution tiers: 480P $0.10037/s, 720P $0.22581/s, 1080P $0.55896/s and 4K $0.90014/s. The number on the board, $0.22581, is the 720P tier. 4K is 3.99x that number; 480P is 0.44x.</p>
+<p>seedance-2.0 works the same way: display $0.14841 = 720P, with 480P $0.06596 and 4K $0.75495 (5.09x). seedance-2.0-mini: display $0.07421 = 720P, 480P $0.03298. minimax-h3-max is the opposite: its displayed $0.04929 is the 480P tier, and 768P is $0.07469 (1.52x). grok-imagine-video-1.5-lite lists $0.02 with no tier table at all.</p>
+<table><tr><th>Listing</th><th>Displayed $/s</th><th>Tier it equals</th><th>Cheapest per-second tier</th><th>Dearest per-second tier</th></tr><tr><td>seedance-2.5</td><td>0.22581</td><td>720P</td><td>480P 0.10037</td><td>4K 0.90014</td></tr><tr><td>seedance-2.0</td><td>0.14841</td><td>720P</td><td>480P 0.06596</td><td>4K 0.75495</td></tr><tr><td>seedance-2.0-mini</td><td>0.07421</td><td>720P</td><td>480P 0.03298</td><td>720P 0.07421</td></tr><tr><td>minimax-h3-max</td><td>0.04929</td><td>480P</td><td>480P 0.04929</td><td>768P 0.07469</td></tr><tr><td>grok-imagine-video-1.5-lite</td><td>0.02</td><td>flat</td><td>0.02</td><td>0.02</td></tr></table>
+<p>So you cannot assume the board number is the worst case (minimax-h3-max charges more at 768P) or the best case (seedance charges less at 480P). Read the ladder on the model page before the number goes into a spreadsheet.</p>
+<figure><img src="https://dijinlong.github.io/img/1221/fig1-video-ladder.png" alt="seedance-2.5 per-second price by resolution, with and without a reference video" style="max-width:100%;height:auto;border-radius:8px"><figcaption>seedance-2.5 per-second price by resolution, with and without a reference video</figcaption></figure>
+<h2>A reference video changes the rate by about 40%</h2>
+<p>Three seedance lines carry a second set of per-second tiers when the request includes a reference video. On seedance-2.5 they are $0.060223 at 480P, $0.135508 at 720P and $0.333913 at 1080P; each is 0.60x the no-reference rate for the same resolution. On seedance-2.0 the reference tiers run from $0.041824 at 480P to $0.464132 at 4K, 0.61 to 0.63x the no-reference numbers. seedance-2.5 does not publish a per-second reference tier for 4K.</p>
+<p>Within seedance-2.5, the cheapest published cell is 480P with a reference video at $0.060223/s and the dearest is 4K at $0.90014/s, a 14.95x spread inside one model. On seedance-2.0 the spread is 18.05x, from $0.041824 to $0.75495. Whether the product can pass a reference video is a budget argument on the same level as resolution.</p>
+<p>Three of the five video lines also publish a parallel token ladder next to the per-second one: seedance-2.5 lists 480p no-reference at $10.4556 per million tokens beside $0.10037 per second. Two meters for the same job, so pick one and log which one you were billed on.</p>
+<h2>Image lines have the same tier trap and a second billing shape</h2>
+<p>Of the 8 image listings, 6 are billed per image and 2 (gpt-image-2.6-flare and -sunburst) are billed per token, with an input rate of $5 per million tokens. Same category, two billing modes.</p>
+<p>Per-image lines hide a matrix. gpt-image-2 has 9 cells: Low 1K and 2K $0.01, Low 4K $0.02, Medium 1K and 2K $0.05, Medium 4K $0.11, High 1K and 2K $0.20, High 4K $0.41. 1K and 2K cost the same in every quality band; only 4K moves. The displayed $0.01 is the Low 1K cell and the top cell is 41x away. The gpt-image-2.5 pair carries 15 tiers from $0.01 to $0.43 (43x). gemini-3.1-flash-image runs 0.5K $0.045, 1K $0.067, 2K $0.101 and 4K $0.151, and its displayed $0.067 is the 1K tier, not the cheapest 0.5K one. gemini-nano-banana-2.1 goes from 1K $0.0336 to 4K $0.113, and muse-image-1.0 is flat $0.01.</p>
+<figure><img src="https://dijinlong.github.io/img/1221/fig3-image-tiers.png" alt="Image price ladders: gpt-image-2 Low 1K to High 4K is 41x, gemini-3.1-flash-image 0.5K to 4K is 3.4x" style="max-width:100%;height:auto;border-radius:8px"><figcaption>Image price ladders: gpt-image-2 Low 1K to High 4K is 41x, gemini-3.1-flash-image 0.5K to 4K is 3.4x</figcaption></figure>
+<p>At 100 images a day for a month, gpt-image-2 costs $30 in the Low cell and $1,230 in the High 4K cell.</p>
+<h2>Five checks before a media budget</h2>
+<p>1. Read <code>billing_mode</code> on each listing: token, image or video. They are three different arithmetic shapes. 2. Find what cell the displayed number is: 720P, 480P or 1K, and whether the model has a reference-input ladder. 3. Multiply per-second rates by seconds and clip count; multiply per-image rates by image count per call, including retries. 4. Pin the tier, quality and reference flag you actually use in config and in the request log. A single total cannot tell you which of them moved. 5. Re-read the board. On 12-04 there were zero per-second video lines; three weeks later there are five. Tier tables move with them.</p>
+<p>The per-model ladders are on <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a>, listing prices on <a href="https://ai.dijinlong.com/pricing">the pricing page</a>, field meanings on <a href="https://ai.dijinlong.com/model-docs">the model docs</a>, and live listings on <a href="https://ai.dijinlong.com/status">the status page</a>. Questions about how a specific listing bills are collected on <a href="https://ai.dijinlong.com/faq">the FAQ</a>.</p>
+<p><em>Data snapshot: model plaza API (/api/v1/model-plaza), 2026-12-21 — 139 listings: 126 text, 8 image (6 per image, 2 per token), 5 video (all per second). Prices are list prices in USD as published per listing; tiers from each listing's official pricing table.</em></p>
+
+<footer><p>LONG AI · OpenAI-compatible gateway, one key across 9 categories. <a href="https://ai.dijinlong.com/pricing">pricing</a> · <a href="https://ai.dijinlong.com/model-docs">model docs</a> · <a href="https://ai.dijinlong.com/status">status</a></p></footer>
+</body>
+</html>
