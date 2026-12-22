@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The seller&#x27;s discount is not your discount: 551 of 630 offer levels carry a 10% service fee</title>
+<meta name="description" content="On 2026-12-23 the model plaza has 154 listings and 630 offer levels: buyer price = seller price x 1.1, capped at half of list. 551 levels carry a 10% fee; 79 at the ceiling carry none.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+<style>figure{margin:20px 0}figure img{display:block;width:100%;border:1px solid #e5e7eb}figcaption{font-size:13px;color:#6b7280;margin-top:6px}</style></head>
+<body>
+<h1>The seller&#x27;s discount is not your discount: 551 of 630 offer levels carry a 10% service fee</h1>
+<p class="meta">Snapshot 2026-12-23 · 154 listings · 140 text · 12 image · 1 video · 1 embedding · 630 offer levels</p>
+<p>You pick the tier marked 60% off, run a job, and the usage report works out to 56% off official list. Nothing is broken: 60% is the seller's ask, while your bill is computed from the buyer discount printed on the same row. Across all 630 offer levels in the 2026-12-23 model plaza snapshot, the two numbers follow one rule with no exceptions.</p>
+<p>The snapshot lists 154 models in sale — 140 text, 12 image, 1 video, 1 embedding — with 630 offer levels and 716 seller slots, 315 certified (44%).</p>
+<figure><img src="https://dijinlong.github.io/img/1223/cover.png" alt="LONG AI model plaza snapshot 2026-12-23: 154 listings, 630 offer levels, 551 carry a 10% service fee" style="max-width:100%;height:auto;border-radius:8px"><figcaption>LONG AI model plaza snapshot 2026-12-23: 154 listings, 630 offer levels, 551 carry a 10% service fee</figcaption></figure>
+<h2>Every offer level carries two discounts</h2>
+<p>claude-fable-5, an Anthropic listing with 10 levels and 11 sellers, is priced at $10 per million input tokens and $50 per million output. Its 90%-off level shows a buyer discount of 89%: $1.10 input and $5.50 output per million. The seller asked 90% off, which is $1.00 and $5.00. The buyer pays $0.10 more per million input — one point of list price. The same pairing repeats: 80% shows as 78%, 60% as 56%, 50% as 50%.</p>
+<h2>One formula reproduces all 630 levels</h2>
+<p>Across every level, buyer price = seller price × 1.1, capped at half of list:</p>
+<p>``<code>python def buyer_price(list_price, seller_off_pct): seller_price = list_price <em> (1 - seller_off_pct / 100) return min(seller_price </em> 1.1, list_price * 0.5) </code>``</p>
+<p>The line matches all 630 levels within rounding: 551 at exactly 1.1x the seller price, 79 decided by the cap.</p>
+<table><tr><th>Seller ask (off list)</th><th>Seller price, 1M in</th><th>Buyer discount shown</th><th>Buyer price, 1M in</th><th>Fee in points</th></tr><tr><td>99.6%</td><td>$0.008</td><td>99.56%</td><td>$0.0088</td><td>0.04</td></tr><tr><td>90%</td><td>$0.20</td><td>89%</td><td>$0.22</td><td>1.00</td></tr><tr><td>80%</td><td>$0.40</td><td>78%</td><td>$0.44</td><td>2.00</td></tr><tr><td>60%</td><td>$0.80</td><td>56%</td><td>$0.88</td><td>4.00</td></tr><tr><td>50%</td><td>$1.00</td><td>50%</td><td>$1.00</td><td>0.00</td></tr></table>
+<p>Rows are the input-token leg of gpt-6.1-sol (official $2 per million input), 19 levels across 28 sellers. The last row is the ceiling: at 50% off the cap holds the buyer at the seller's own price, and no fee is added.</p>
+<figure><img src="https://dijinlong.github.io/img/1223/fig1-ladder.png" alt="gpt-6.1-sol: seller ask vs buyer discount across 19 offer levels" style="max-width:100%;height:auto;border-radius:8px"><figcaption>gpt-6.1-sol: seller ask vs buyer discount across 19 offer levels</figcaption></figure>
+<h2>Where the fee is zero: 79 levels at the half-price ceiling</h2>
+<p>Every seller ask is at least 50% off list. At exactly 50%, a 10% fee would push the buyer to 55% of list — more than half price — so the board caps the buyer price at 50% of list. The cap lands on 79 levels. In 71, the seller asked 50% and the buyer pays 50%: fee zero. In 8, the seller asked 50.5% to 52% and the buyer still sees 50%: the ceiling absorbs the fee. All eight are Zhipu GLM listings (glm-4.5, -4.5-air, -4.6, -4.7, glm-5, -5-turbo, -5.3-flash, -5.3-flashx). On glm-4.7 the seller asked 52% off (48% of list) and the buyer pays 50%: a 2-point fee instead of 4.8.</p>
+<p>Those 79 levels sit on 79 listings. The other 75 have no tier at the ceiling; 30 bottom out at a 56% buyer discount, and 23 carry a single tier.</p>
+<figure><img src="https://dijinlong.github.io/img/1223/fig2-ceiling.png" alt="Where the 10% fee applies: 551 offer levels marked up, 79 held at the 50% ceiling" style="max-width:100%;height:auto;border-radius:8px"><figcaption>Where the 10% fee applies: 551 offer levels marked up, 79 held at the 50% ceiling</figcaption></figure>
+<h2>The gap grows with the discount; the rate never changes</h2>
+<p>In points the fee looks uneven: 0.02 at the deepest level (gpt-6.3-astra, 99.8% ask → 99.78% shown) to 4.5 at minimax-h3-max (55% → 50.5%), median 0.89 across the 551.</p>
+<p>As a share of what the buyer pays, all 551 are identical: 9.09%. The fee is 10% of the seller's price and the buyer pays 1.1x that price, so 0.1 / 1.1 = 9.09%. Whether the bill is $0.0088 or $44.00 per million tokens, the fee inside is 9.09% of the total.</p>
+<figure><img src="https://dijinlong.github.io/img/1223/fig3-rate.png" alt="The same 9.09% of the buyer bill at every marked-up level" style="max-width:100%;height:auto;border-radius:8px"><figcaption>The same 9.09% of the buyer bill at every marked-up level</figcaption></figure>
+<p>Above the ceiling, ranking by buyer discount and by seller ask never disagree: multiplying by 1.1 is monotonic. The cap only ties 50% and 52% asks at the top of the market.</p>
+<h2>What the fee does — and does not — change</h2>
+<p>For buyers, the board price is the bill: the FAQ states the service fee is inside the displayed buyer price, not added at checkout. For sellers, the fee sits on the buyer side: the seller terms offer a 0% commission promotion through 2026-12-31, with settlement at the seller's ask and the fee charged on top. A fee folded into the price is like a service charge already printed on a menu: no separate line, but recoverable from the two prices on the same row.</p>
+<h2>How to read a row before you commit</h2>
+<p>1. Compare buyer discounts, not seller asks; the board price already includes the fee. 2. To recover the seller's ask, divide the residual price by 1.1 — unless the buyer discount is exactly 50%, where the cap applies. 3. Treat 50% off as the ceiling, not a bargain: the shallowest tier a seller may post, and where the fee is waived. 4. When you list, pick your buyer-facing price first: buyer off = 100 − (100 − seller off) × 1.1, capped at 50%. 5. Re-check the numbers yourself: the snapshot is public.</p>
+<p>The per-level ladders are on <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a>, list prices on <a href="https://ai.dijinlong.com/pricing">the pricing page</a>, field definitions on <a href="https://ai.dijinlong.com/model-docs">the model docs</a>, and live availability on <a href="https://ai.dijinlong.com/status">the status page</a>. How a listing is billed is explained on <a href="https://ai.dijinlong.com/faq">the FAQ</a>.</p>
+<p><em>Data snapshot: model plaza API (/api/v1/model-plaza), 2026-12-23 — 154 listings: 140 text, 12 image, 1 video, 1 embedding; 630 offer levels; 716 seller slots, 315 certified. Seller ask and buyer discount are the two discount values published per level; prices are USD list prices.</em></p>
+
+<footer><p>LONG AI · OpenAI-compatible gateway, one key across 9 categories. <a href="https://ai.dijinlong.com/pricing">pricing</a> · <a href="https://ai.dijinlong.com/model-docs">model docs</a> · <a href="https://ai.dijinlong.com/status">status</a></p></footer>
+</body>
+</html>
