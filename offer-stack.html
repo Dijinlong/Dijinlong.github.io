@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A price list is an order book: 125 rows, 580 offer levels, and a 454x spread inside one listing</title>
+<meta name="description" content="A 139-listing snapshot: 5 video lines billed per second with resolution tiers, 8 image lines across two billing modes. The displayed price is one cell of the ladder.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+<style>figure{margin:20px 0}figure img{display:block;width:100%;border:1px solid #e5e7eb}figcaption{font-size:13px;color:#6b7280;margin-top:6px}</style></head>
+<body>
+<h1>A price list is an order book: 125 rows, 580 offer levels, and a 454x spread inside one listing</h1>
+<p class="meta">Snapshot 2026-12-22 · 125 listings · 126 text · 8 image · 5 video · 5 per-second video lines</p>
+<p>On 2026-12-22 the model plaza snapshot lists 125 models in sale: 117 text, 7 image and 1 video. Each row looks like a price. Underneath, every row carries an <code>ask_tiers</code> array: a stack of seller offers, each with a buyer discount and a count of sellers standing on it. Across the 125 rows there are 580 offer levels, a median of 3 per listing. 87 of the 125 rows have two or more levels, 42 have six or more, and 38 have exactly one.</p>
+<figure><img src="https://dijinlong.github.io/img/1222/cover.png" alt="LONG AI model plaza snapshot 2026-12-22: 125 listings, 580 offer levels, a 454x spread inside one row" style="max-width:100%;height:auto;border-radius:8px"><figcaption>LONG AI model plaza snapshot 2026-12-22: 125 listings, 580 offer levels, a 454x spread inside one row</figcaption></figure>
+<h2>One row, nineteen prices</h2>
+<p>gpt-6-astra is the deepest stack on the board: 19 levels across 29 sellers, 8 of them certified. Its official price is $10 per million input tokens and $50 per million output tokens. At the deepest level (99.89% off) a buyer pays 0.11% of list, so 1M input plus 1M output costs $0.066. At the shallowest level (50% off) the same work costs $30.00. Same row, same model: 454.5x between the two ends of the stack.</p>
+<p>The ladder in between is not smooth. The top three levels are 99.89%, 99.56% and 99.45% off; the discounts then step down through 98.46%, 95.16%, 89% and 78%, before the last two rungs at 56% and 50%. A row on a price page shows one number; the row behind it is an order book.</p>
+<figure><img src="https://dijinlong.github.io/img/1222/fig1-ladder.png" alt="gpt-6-astra: 19 offer levels priced as cost of 1M input plus 1M output" style="max-width:100%;height:auto;border-radius:8px"><figcaption>gpt-6-astra: 19 offer levels priced as cost of 1M input plus 1M output</figcaption></figure>
+<h2>Every level has a depth</h2>
+<p>Each tier in <code>ask_tiers</code> carries a seller count. On gpt-6-astra the 99.89% level has 2 sellers; most levels between 99.56% and 95% have 1 or 2; the 89% level has 4; the 50% floor has 1. This is the part a single price never shows: if the deepest level has two sellers and one goes offline, your request lands on the next level, then the next.</p>
+<p>The board-wide picture is the same. 40 of the 125 listings have exactly one seller, with no competition inside the row at all; 20 listings have 10 or more sellers. Of the 675 seller slots, 284 are certified, or 42%.</p>
+<figure><img src="https://dijinlong.github.io/img/1222/fig2-depth.png" alt="Depth per level on gpt-6-astra: 29 sellers across 19 levels" style="max-width:100%;height:auto;border-radius:8px"><figcaption>Depth per level on gpt-6-astra: 29 sellers across 19 levels</figcaption></figure>
+<h2>How deep the discounts go</h2>
+<p>Count the listings whose deepest level reaches a given buyer discount: 19 listings have a level at 99% off or better, 101 reach 95%, 106 reach 90%, 108 reach 80%, and all 125 carry a 50%-off level. On the other side, 72 listings still have a shallowest level at 60% off or worse, meaning the worst offer on the row is close to half of list price.</p>
+<p>The image lines show the same shape in miniature. gpt-image-2 has 8 levels across 8 sellers, from 99.89% off down to 50%, the same 454.5x span as gpt-6-astra; gpt-image-2.6-flare and -sunburst carry 6 to 7 levels across 9 sellers each.</p>
+<figure><img src="https://dijinlong.github.io/img/1222/fig3-board.png" alt="How deep the ladder goes and how few sellers stand on each row" style="max-width:100%;height:auto;border-radius:8px"><figcaption>How deep the ladder goes and how few sellers stand on each row</figcaption></figure>
+<h2>Reading a stack, not a number</h2>
+<p>An order book tells you two things a quote does not: the levels, and the depth at each level. The same reading works on a model marketplace:</p>
+<p>1. Read the level count first. One tier means one seller and one price; 19 tiers means the row is a market, and the top of it can move. 2. Check depth where you actually buy. A 99.89% level with 2 sellers is not the same product as a 99.89% level with 20. Capacity sits in the seller count, not in the discount. 3. Treat the shallowest level as the ceiling. On 72 of 125 rows the worst level is still at 50 to 60% off. If the deep levels run dry, that is where the request goes. 4. Check the certified share. On gpt-6-astra 8 of 29 sellers are certified; board-wide it is 284 of 675 slots. Certification is a second axis next to price. 5. Re-read the ladder. This snapshot has 125 listings and one video line; the day before it had 139 listings and five video lines. Rows and levels change faster than the headline prices do.</p>
+<p>The per-listing ladders are on <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a>, list prices on <a href="https://ai.dijinlong.com/pricing">the pricing page</a>, field definitions on <a href="https://ai.dijinlong.com/model-docs">the model docs</a>, and live availability on <a href="https://ai.dijinlong.com/status">the status page</a>. Questions about how a listing is billed are collected on <a href="https://ai.dijinlong.com/faq">the FAQ</a>.</p>
+<p><em>Data snapshot: model plaza API (/api/v1/model-plaza), 2026-12-22 — 125 listings: 117 text, 7 image, 1 video; 580 ask_tiers levels; 675 seller slots, 284 certified. Discounts are buyer_percent_off values published per tier; prices are USD list prices.</em></p>
+
+<footer><p>LONG AI · OpenAI-compatible gateway, one key across 9 categories. <a href="https://ai.dijinlong.com/pricing">pricing</a> · <a href="https://ai.dijinlong.com/model-docs">model docs</a> · <a href="https://ai.dijinlong.com/status">status</a></p></footer>
+</body>
+</html>
