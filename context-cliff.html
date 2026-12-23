@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 270K cliff: 17 of 163 listings double their input price after a context threshold</title>
+<meta name="description" content="On 2026-12-24 the model plaza lists 163 models and 750 offer levels. 17 listings publish a second context tier: 15 OpenAI listings switch at 270K tokens, gemini-3.1-pro at 200K, claude-haiku-5-5 at 100K. Input tokens cost 2x, 2.5x or 5x above the line.">
+<style>
+body{max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.7 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px}
+.meta{color:#666;font-size:14px;margin-bottom:32px}
+h2{font-size:20px;margin:32px 0 8px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:15px}
+th,td{border:1px solid #e3e3e3;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f7f7f7}
+code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:12px;border-radius:4px;overflow-x:auto;font-size:13px}
+a{color:#1b62d6}
+footer{margin-top:48px;border-top:1px solid #ddd;padding-top:16px;color:#666;font-size:14px}
+</style>
+<style>figure{margin:20px 0}figure img{display:block;width:100%;border:1px solid #e5e7eb}figcaption{font-size:13px;color:#6b7280;margin-top:6px}</style></head>
+<body>
+<h1>The 270K cliff: 17 of 163 listings double their input price after a context threshold</h1>
+<p class="meta">Snapshot 2026-12-24 · 163 listings · 139 text · 16 image · 7 video · 1 embedding · 750 offer levels · 17 context-tiered</p>
+<p>You size a prompt to fit a model's context window, run a long agent session that ends at 300K tokens, and the bill comes back roughly twice what the price list led you to expect. Nothing failed. You crossed a line printed on the model page: a context tier.</p>
+<p>On 2026-12-24 the LONG AI model plaza snapshot lists 163 models in sale — 139 text, 16 image, 7 video, 1 embedding — with 750 offer levels and 896 seller slots. Of those 163 listings, 17 publish two context tiers instead of one price. Cross the threshold and input tokens cost 2x, 2.5x or 5x; output tokens move with them.</p>
+<figure><img src="https://dijinlong.github.io/img/1224/cover.png" alt="LONG AI model plaza snapshot 2026-12-24: 163 listings, 750 offer levels, 17 carry a context cliff" style="max-width:100%;height:auto;border-radius:8px"><figcaption>LONG AI model plaza snapshot 2026-12-24: 163 listings, 750 offer levels, 17 carry a context cliff</figcaption></figure>
+<h2>Where the cliff sits: 15 listings at 270K, one at 200K, one at 100K</h2>
+<p>The thresholds are not uniform. Fifteen OpenAI listings — gpt-5.4 through gpt-6.3-astra — keep their first rate up to 270,000 tokens and switch above it. gemini-3.1-pro switches at 200,000 and claude-haiku-5-5 at 100,000. The other 146 listings publish a single price with no context tier, including every deepseek, zhipu, kimi, grok, minimax and qwen entry.</p>
+<p>In offer volume the cliff is bigger than 17 listings suggests: those 17 carry 186 of the 750 offer levels (24.8%) and 255 of the 896 seller slots. Two of the top three listings by offer levels — gpt-6.1-sol and gpt-6-astra, 19 each — sit behind a 270K threshold.</p>
+<h2>The multiplier depends on the model: 2x, 2.5x, or 5x</h2>
+<table><tr><th>Model</th><th>Threshold</th><th>Input ≤ tier</th><th>Input &gt; tier</th><th>Output ≤ tier</th><th>Output &gt; tier</th><th>Input jump</th></tr><tr><td>claude-haiku-5-5</td><td>100K</td><td>$0.10/M</td><td>$0.50/M</td><td>$0.50/M</td><td>$2.50/M</td><td>5.0x</td></tr><tr><td>gemini-3.1-pro</td><td>200K</td><td>$2.00/M</td><td>$4.00/M</td><td>$12.00/M</td><td>$18.00/M</td><td>2.0x</td></tr><tr><td>gpt-5.6-sol</td><td>270K</td><td>$4.00/M</td><td>$10.00/M</td><td>$20.00/M</td><td>$45.00/M</td><td>2.5x</td></tr><tr><td>gpt-6.1-sol</td><td>270K</td><td>$2.00/M</td><td>$4.00/M</td><td>$10.00/M</td><td>$15.00/M</td><td>2.0x</td></tr><tr><td>gpt-5.5-pro</td><td>270K</td><td>$30.00/M</td><td>$60.00/M</td><td>$180.00/M</td><td>$270.00/M</td><td>2.0x</td></tr><tr><td>gpt-6-luna</td><td>270K</td><td>$0.10/M</td><td>$0.20/M</td><td>$0.50/M</td><td>$0.75/M</td><td>2.0x</td></tr></table>
+<p>The most common pattern is 2x input and 1.5x output (15 of the 17 listings, including gemini-3.1-pro). gpt-5.6-sol is steeper: 2.5x input and 2.25x output. claude-haiku-5-5 is the outlier at 5x on both legs — a 300K-token request is priced five times higher than the same request at 90K tokens.</p>
+<p>The cache legs move too. Fifteen of the 17 listings publish a cache-read rate on both tiers, and it doubles with the input price (5x on claude-haiku-5-5). On gpt-6.1-sol cache reads go from $0.10 to $0.20 per million tokens and cache writes from $2.50 to $5.00. The two -pro listings publish no cache rate on either tier.</p>
+<h2>A 300K-token call: $0.65 at the low tier, $1.275 at the high tier</h2>
+<p>Take gpt-6.1-sol, whose official list price is $2 per million input tokens and $10 per million output tokens up to 270K. A request with 300K input tokens and 5K output tokens is quoted from the higher tier ($4 input, $15 output):</p>
+<ul>
+<li>At short-context rates: 300K x $2/M = $0.60 input, 5K x $10/M = $0.05 output, total $0.65.</li>
+<li>At the above-270K tier: 300K x $4/M = $1.20 input, 5K x $15/M = $0.075 output, total $1.275.</li>
+</ul>
+<p>That is 1.96x for a prompt only 11% longer than the 270K line. Isolate the input leg: 270K tokens cost $0.54 at the first tier; 300K tokens cost $1.20 at the second. Thirty thousand extra tokens — an 11% longer prompt — raise the input charge by 122%. The cliff works like a bridge that changes the toll for the whole trip, not just for the last stretch.</p>
+<p>claude-haiku-5-5 shows the same shape at 5x: 300K input plus 5K output costs $0.0325 at short-context rates and $0.1625 above 100K. gemini-3.1-pro costs $0.66 before the 200K line and $1.29 after it.</p>
+<figure><img src="https://dijinlong.github.io/img/1224/fig1-cliff.png" alt="gpt-6.1-sol: cost of a 300K input + 5K output call before and after the 270K threshold" style="max-width:100%;height:auto;border-radius:8px"><figcaption>gpt-6.1-sol: cost of a 300K input + 5K output call before and after the 270K threshold</figcaption></figure>
+<h2>The 17 are the most discounted listings on the board, and the cliff still multiplies</h2>
+<p>The marketplace context makes the cliff easier to miss. The 17 tiered listings have a median deepest buyer discount of 99.45% off list (range 97.8% to 99.78%), against 97.8% for the other 146. They are the cheapest rows on the plaza — and on gpt-6.1-sol's deepest level (99.56% off) the input rate is $0.0088 per million below the line and $0.0176 above it. A 99% discount on a doubled price is still a doubled price.</p>
+<figure><img src="https://dijinlong.github.io/img/1224/fig2-discount.png" alt="Deepest buyer discount: the 17 cliff listings vs the other 146" style="max-width:100%;height:auto;border-radius:8px"><figcaption>Deepest buyer discount: the 17 cliff listings vs the other 146</figcaption></figure>
+<p>Output moves too: on 15 of the 17, output costs 1.5x at the higher tier, so a long-context answer gets dearer even when input volume is modest.</p>
+<h2>What the snapshot does and does not say</h2>
+<p>The tier table is two rows per model: up to the threshold, and above it. A request is quoted from the row it lands in based on its input size. The docs list each tier instead of averaging them. Two practical readings follow: budget the top-tier rate for any job that might reach the line, and treat the threshold as a ceiling to design around, not a wall to bump into. A quick check, in Python:</p>
+<pre><code>def call_cost(in_tokens, out_tokens, tiers):
+    # tiers: (max_input_tokens, input_price, output_price); None = no limit
+    for limit, pin, pout in tiers:
+        if limit is None or in_tokens &lt;= limit:
+            return in_tokens * pin + out_tokens * pout
+
+gpt_61_sol = [(270_000, 2e-6, 10e-6), (None, 4e-6, 15e-6)]
+print(call_cost(300_000, 5_000, gpt_61_sol))  # 1.275
+print(call_cost(269_000, 5_000, gpt_61_sol))  # 0.588</code></pre>
+<figure><img src="https://dijinlong.github.io/img/1224/fig3-thresholds.png" alt="Context thresholds and input multipliers across the 17 tiered listings" style="max-width:100%;height:auto;border-radius:8px"><figcaption>Context thresholds and input multipliers across the 17 tiered listings</figcaption></figure>
+<h2>How to keep a long job on the cheap side of the cliff</h2>
+<p>1. Open the model page before you pick a long-context model and look for context tiers; the model docs list each tier instead of averaging them. 2. If a job can cross the threshold, quote it at the top-tier rate from the start. A 300K-token call on gpt-6.1-sol is budgeted at $1.275, not $0.65. 3. Trim context below the line where you can: on gpt-6.1-sol, staying at 269K instead of 300K changes the input charge from $1.20 to about $0.54. 4. The tier counts every input token — system prompt, tool definitions, history, cached prefix; cache reads double too. 5. For jobs that routinely run past 270K, compare a tiered model against a flat-priced one from the 146 listings that publish a single rate. 6. Re-run the numbers on the live board: the snapshot is public.</p>
+<p>The per-level ladders are on <a href="https://ai.dijinlong.com/model-plaza">the model plaza</a>, list prices on <a href="https://ai.dijinlong.com/pricing">the pricing page</a>, field definitions on <a href="https://ai.dijinlong.com/model-docs">the model docs</a>, and live availability on <a href="https://ai.dijinlong.com/status">the status page</a>. How a listing is billed is explained on <a href="https://ai.dijinlong.com/faq">the FAQ</a>.</p>
+<p><em>Data snapshot: model plaza API (/api/v1/model-plaza), 2026-12-24 — 163 listings: 139 text, 16 image, 7 video, 1 embedding; 750 offer levels; 896 seller slots, 299 certified. Context tiers are the two rows published per listing; prices are USD list prices.</em></p>
+
+<footer><p>LONG AI · OpenAI-compatible gateway, one key across 9 categories. <a href="https://ai.dijinlong.com/pricing">pricing</a> · <a href="https://ai.dijinlong.com/model-docs">model docs</a> · <a href="https://ai.dijinlong.com/status">status</a></p></footer>
+</body>
+</html>
